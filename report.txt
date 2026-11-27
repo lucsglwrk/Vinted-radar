@@ -1,8 +1,8 @@
-Verifica del 2026-11-27T14:47:53Z su b803f78
+Verifica del 2026-11-27T14:54:03Z su 6a16395
 --- /health
 {"ok":true,"domain":"it","session":"ok"}
 --- /search?q=north+face&exclude=bambino
-ricevuti 95 tenuti 94 scartati 1 errori []
- - 35 EUR North Face Vault
- - 20 EUR The North Face zwarte regenjas S
- - 45 EUR The North Face Winterstiefel Primaloft
+ricevuti 96 tenuti 92 scartati 4 errori ['41 descrizioni non lette (Vinted non ha risposto)']
+ - 17 EUR The North Face Sweat à Capuche Vert Sauge Grand Logo Half Do
+ - 20 EUR The North Face Hardshell Jacke / Regenjacke – Größe S
+ - 89.99 EUR Giacca north face

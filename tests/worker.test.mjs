@@ -29,7 +29,8 @@ test("parseQuery valida i parametri", () => {
 
 test("buildCatalogUrl resta su vinted", () => {
   const u = new URL(buildCatalogUrl(parseQuery(new URLSearchParams("q=a b&min=5&domain=fr")), 2));
-  assert.equal(u.host, "www.vinted.fr");
+  assert.equal(u.host, "api.vinted.fr");
+  assert.equal(u.pathname, "/svc-catalogue/items");
   assert.equal(u.searchParams.get("search_text"), "a b");
   assert.equal(u.searchParams.get("price_from"), "5");
   assert.equal(u.searchParams.get("page"), "2");
@@ -74,9 +75,12 @@ test("il Worker cerca, filtra e mette CORS", async () => {
     if (String(url) === "https://www.vinted.it/") {
       const h = new Headers();
       h.append("Set-Cookie", "access_token_web=tok; Path=/");
+      h.set("X-Anon-Id", "anon-1");
       return new Response("<html></html>", { status: 200, headers: h });
     }
     assert.match(init.headers.Cookie, /access_token_web=tok/);
+    assert.equal(init.headers["X-Anon-Id"], "anon-1");
+    assert.match(String(url), /^https:\/\/api\.vinted\.it\/svc-catalogue\/items\?/);
     return Response.json({ items: [sample({ id: 7 }), sample({ id: 8, title: "Giacca replica" })] });
   };
   const r = await worker.fetch(new Request("https://w.dev/search?q=giacca&exclude=replica",

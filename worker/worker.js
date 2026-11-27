@@ -1,5 +1,5 @@
 // Ponte Cloudflare per Vinted Radar.
-// Versione 1.0.1
+// Versione 1.1.0
 // Rotte fisse:
 //   GET /health                      stato del ponte e della sessione Vinted
 //   GET /search?q=...&exclude=a,b    ricerca nel catalogo, risultati già filtrati
@@ -15,7 +15,8 @@ const SESSION_TTL_MS = 25 * 60 * 1000;
 const RESULT_TTL_MS = 60 * 1000;
 const UA = "Mozilla/5.0 (compatible; VintedRadar/1.0; uso personale)";
 
-const sessions = new Map(); // dominio -> { cookie, expires }
+const sessions = new Map(); // dominio -> { cookie, anonId, expires }
+const LOCALES = { it: "it-IT", fr: "fr-FR", es: "es-ES", de: "de-DE", at: "de-AT", be: "fr-BE", nl: "nl-NL", pt: "pt-PT", pl: "pl-PL", "co.uk": "en-GB", com: "en-US" };
 const results = new Map();  // url -> { body, expires }
 
 export function normalizeText(s) {
@@ -60,7 +61,8 @@ export function parseQuery(params) {
 }
 
 export function buildCatalogUrl(query, page) {
-  const u = new URL(`https://www.vinted.${query.domain}/api/v2/catalog/items`);
+  // Endpoint usato da vinted_scraper 5.2 (novembre 2026): host api., percorso svc-catalogue.
+  const u = new URL(`https://api.vinted.${query.domain}/svc-catalogue/items`);
   u.searchParams.set("search_text", query.q);
   u.searchParams.set("order", query.order);
   u.searchParams.set("per_page", String(PER_PAGE));
@@ -132,9 +134,9 @@ export function extractCookies(headers) {
 
 async function getSession(domain, force = false) {
   const s = sessions.get(domain);
-  if (!force && s && s.expires > Date.now()) return s.cookie;
+  if (!force && s && s.expires > Date.now()) return s;
   const r = await fetch(`https://www.vinted.${domain}/`, {
-    headers: { "User-Agent": UA, Accept: "text/html", "Accept-Language": "it-IT,it;q=0.9" },
+    headers: { "User-Agent": UA, Accept: "text/html", "Accept-Language": `${LOCALES[domain]},en;q=0.5` },
     redirect: "follow",
   });
   const jar = extractCookies(r.headers);
@@ -142,18 +144,26 @@ async function getSession(domain, force = false) {
     throw new Error(`Vinted non ha dato una sessione (HTTP ${r.status})`);
   }
   const cookie = Object.entries(jar).map(([k, v]) => `${k}=${v}`).join("; ");
-  sessions.set(domain, { cookie, expires: Date.now() + SESSION_TTL_MS });
-  return cookie;
+  const anonId = (r.headers.get("X-Anon-Id") || jar.anon_id || "").trim();
+  const sess = { cookie, anonId, expires: Date.now() + SESSION_TTL_MS };
+  sessions.set(domain, sess);
+  return sess;
 }
 
 async function fetchPage(query, page) {
   const url = buildCatalogUrl(query, page);
   for (let attempt = 0; attempt < 2; attempt++) {
-    const cookie = await getSession(query.domain, attempt > 0);
-    const r = await fetch(url, {
-      headers: { "User-Agent": UA, Accept: "application/json", Cookie: cookie },
-    });
-    if (r.status === 401 && attempt === 0) continue; // sessione scaduta: riprova
+    const sess = await getSession(query.domain, attempt > 0);
+    const site = `https://www.vinted.${query.domain}`;
+    const locale = LOCALES[query.domain];
+    const headers = {
+      "User-Agent": UA, Accept: "application/json, text/plain, */*", "Accept-Language": `${locale},en;q=0.5`,
+      Origin: site, Referer: site + "/", Locale: locale, Platform: "web", "X-Next-App": "marketplace-web",
+      Cookie: sess.cookie,
+    };
+    if (sess.anonId) headers["X-Anon-Id"] = sess.anonId;
+    const r = await fetch(url, { headers });
+    if ((r.status === 401 || r.status === 403) && attempt === 0) continue; // sessione scaduta: riprova
     if (!r.ok) throw new Error(`Vinted ha risposto HTTP ${r.status} alla pagina ${page}`);
     const data = await r.json();
     return Array.isArray(data.items) ? data.items : [];

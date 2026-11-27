@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vinted Radar</title>
+<meta name="theme-color" content="#1d2b44">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#ffffff;--soft:#f1f3f7;--ink:#141821;--mute:#5b6475;--line:#dde1e8;--navy:#1d2b44;--accent:#e8492a;--ok:#1d7a4f;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1219;--soft:#171d28;--ink:#eef1f6;--mute:#9aa3b4;--line:#283142;--navy:#0a0f17;--accent:#ff6b4a;--ok:#4cc38a;--card:#141a24}}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 16px;font-weight:600;background:var(--soft)}
+button.primary{background:var(--accent);color:#fff}
+button.ghost{background:transparent;border:1px solid var(--line)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+header{background:var(--navy);color:#fff;padding:18px max(4vw,16px) 0}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;max-width:1240px;margin:auto}
+.top h1{font-size:26px;line-height:1.05;margin:0;font-weight:800;flex:1}
+.top h1 small{display:block;font-size:13px;font-weight:400;opacity:.75;margin-top:4px}
+.top button{background:rgba(255,255,255,.12);color:#fff}
+.top button.primary{background:var(--accent)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:16px 0 14px;max-width:1240px;margin:auto;scrollbar-width:none}
+.chip{flex:none;background:rgba(255,255,255,.1);color:#fff;border-radius:999px;padding:0 14px;min-height:40px;display:inline-flex;align-items:center;gap:8px;font-weight:600}
+.chip[aria-pressed=true]{background:#fff;color:var(--navy)}
+.chip .n{background:var(--accent);color:#fff;border-radius:999px;font-size:12px;padding:1px 7px}
+.chip.add{border:1px dashed rgba(255,255,255,.5);background:transparent}
+main{max-width:1240px;margin:auto;padding:20px max(4vw,16px) 60px}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.bar h2{font-size:22px;margin:0;flex:1 1 220px;line-height:1.15}
+.bar h2 span{display:block;font-size:14px;font-weight:400;color:var(--mute);margin-top:4px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:-6px 0 16px}
+.tag{font-size:13px;border-radius:8px;padding:2px 8px;background:var(--soft);color:var(--mute)}
+.tag.no{text-decoration:line-through;text-decoration-color:var(--accent)}
+.msg{border-radius:12px;padding:12px 14px;margin-bottom:16px;background:var(--soft)}
+.msg.err{border-left:4px solid var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;text-decoration:none;color:inherit;position:relative}
+.card img,.card .ph{width:100%;aspect-ratio:3/4;object-fit:cover;background:var(--soft);display:block}
+.card .b{padding:10px 12px 12px;display:grid;gap:2px}
+.price{font-weight:800;font-size:18px;white-space:nowrap}
+.price small{display:block;font-weight:400;font-size:13px;color:var(--mute)}
+.t{font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.meta{font-size:13px;color:var(--mute)}
+.new{position:absolute;top:8px;left:8px;background:var(--accent);color:#fff;font-size:12px;font-weight:800;border-radius:8px;padding:2px 8px}
+.empty{text-align:center;padding:48px 16px;color:var(--mute)}
+.empty b{display:block;color:var(--ink);font-size:20px;margin-bottom:6px}
+dialog{border:0;border-radius:18px;padding:0;width:min(560px,94vw);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(5,10,20,.55)}
+form.ed{padding:20px;display:grid;gap:14px}
+form.ed h3{margin:0;font-size:22px}
+label{display:grid;gap:4px;font-weight:600;font-size:14px}
+label em{font-style:normal;font-weight:400;color:var(--mute);font-size:13px}
+input,select,textarea{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;font-size:16px;min-height:44px}
+textarea{min-height:70px;resize:vertical}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.acts .del{margin-right:auto;color:var(--accent)}
+.set{display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:14px;color:var(--mute);margin-top:28px;border-top:1px solid var(--line);padding-top:16px}
+.set label{display:flex;align-items:center;gap:8px;font-weight:400}
+.set input[type=checkbox]{width:20px;height:20px;min-height:0}
+.set select{min-height:36px;padding:4px 8px}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:r .8s linear infinite;vertical-align:-2px}
+@keyframes r{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+@media(max-width:600px){.top h1{font-size:22px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.row{grid-template-columns:minmax(0,1fr)}.bar button{min-height:40px;padding:0 12px;font-size:14px}.bar h2{flex-basis:100%}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>Vinted Radar<small id="status">Pronto</small></h1>
+    <button id="refresh" class="primary" type="button">Aggiorna tutto</button>
+  </div>
+  <nav class="chips" id="chips" aria-label="Ricerche salvate"></nav>
+</header>
+
+<main>
+  <div id="errors"></div>
+  <section id="view"></section>
+
+  <div class="set">
+    <label><input type="checkbox" id="auto"> Aggiorna da solo ogni
+      <select id="every"><option>2</option><option selected>5</option><option>10</option><option>15</option><option>30</option></select> min mentre la pagina è aperta</label>
+    <label><input type="checkbox" id="notify"> Notifica i nuovi articoli</label>
+  </div>
+</main>
+
+<dialog id="dlg">
+  <form class="ed" id="ed">
+    <h3 id="edTitle">Nuova ricerca</h3>
+    <label>Nome <em>come la vedi nella barra in alto</em><input id="f_name" maxlength="40" placeholder="Giacca invernale"></label>
+    <label>Cosa cerchi<input id="f_q" maxlength="80" required placeholder="north face nuptse"></label>
+    <label>Parole da escludere <em>separate da virgola; scarta l'articolo se compaiono in titolo, marca o taglia</em>
+      <textarea id="f_ex" placeholder="bambino, replica, difettoso"></textarea></label>
+    <label>Parole obbligatorie <em>facoltative; devono esserci tutte</em><input id="f_in" placeholder="700"></label>
+    <div class="row">
+      <label>Prezzo minimo €<input id="f_min" inputmode="decimal"></label>
+      <label>Prezzo massimo €<input id="f_max" inputmode="decimal"></label>
+    </div>
+    <div class="row">
+      <label>Ordina per<select id="f_order">
+        <option value="newest_first">Più recenti</option><option value="relevance">Pertinenza</option>
+        <option value="price_low_to_high">Prezzo crescente</option><option value="price_high_to_low">Prezzo decrescente</option></select></label>
+      <label>Paese<select id="f_dom">
+        <option value="it">Italia</option><option value="fr">Francia</option><option value="es">Spagna</option><option value="de">Germania</option>
+        <option value="at">Austria</option><option value="be">Belgio</option><option value="nl">Paesi Bassi</option><option value="pt">Portogallo</option>
+        <option value="pl">Polonia</option><option value="co.uk">Regno Unito</option><option value="com">Stati Uniti</option></select></label>
+    </div>
+    <label>Quanti risultati leggere<select id="f_pages"><option value="1">96 (1 pagina)</option><option value="2">192 (2 pagine)</option><option value="3">288 (3 pagine)</option></select></label>
+    <div class="acts">
+      <button type="button" class="ghost del" id="del">Elimina</button>
+      <button type="button" class="ghost" id="cancel">Annulla</button>
+      <button type="submit" class="primary">Salva e cerca</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="live-config.js"></script>
+<script>
+{
+const API = (window.LIVE_URL || "").replace(/\/$/, "");
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+let searches = load("vr.searches", []);
+let seen = load("vr.seen", {});        // id ricerca -> [id articoli già visti]
+let fresh = load("vr.new", {});        // id ricerca -> [id articoli nuovi non ancora segnati]
+let settings = load("vr.settings", { auto: true, every: 5, notify: false });
+let current = load("vr.current", searches[0]?.id || null);
+let editing = null, timer = null, busy = false;
+const results = {};                    // id ricerca -> { items, excluded, fetched, at, errors }
+
+const fmtMoney = (n, cur) => n == null ? "—" : new Intl.NumberFormat("it-IT", { style: "currency", currency: cur || "EUR" }).format(n);
+function ago(ms) {
+  if (!ms) return "";
+  const m = Math.round((Date.now() - ms) / 60000);
+  if (m < 1) return "ora";
+  if (m < 60) return m + " min fa";
+  const h = Math.round(m / 60);
+  return h < 24 ? h + " h fa" : Math.round(h / 24) + " g fa";
+}
+const persist = () => { save("vr.searches", searches); save("vr.seen", seen); save("vr.new", fresh); save("vr.current", current); };
+const words = (s) => (s || "").split(/[,;\n]+/).map((w) => w.trim()).filter(Boolean);
+
+function renderChips() {
+  $("chips").innerHTML = searches.map((s) => {
+    const n = (fresh[s.id] || []).length;
+    return `<button class="chip" type="button" data-id="${esc(s.id)}" aria-pressed="${s.id === current}">${esc(s.name || s.q)}${n ? `<span class="n">${n}</span>` : ""}</button>`;
+  }).join("") + `<button class="chip add" type="button" id="add">+ Nuova ricerca</button>`;
+  const tot = Object.values(fresh).reduce((a, l) => a + l.length, 0);
+  document.title = (tot ? `(${tot}) ` : "") + "Vinted Radar";
+}
+
+function card(it, isNew) {
+  const img = it.photo ? `<img src="${esc(it.photo)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<div class="ph"></div>`;
+  const meta = [it.brand, it.size, it.status].filter(Boolean).map(esc).join(" · ");
+  const tot = it.total && it.total !== it.price ? `<small>totale ${esc(fmtMoney(it.total, it.currency))} </small>` : "";
+  return `<a class="card" href="${esc(it.url)}" target="_blank" rel="noopener">${isNew ? '<span class="new">NUOVO</span>' : ""}${img}
+    <div class="b"><div class="price">${esc(fmtMoney(it.price, it.currency))}${tot}</div>
+    <div class="t">${esc(it.title)}</div><div class="meta">${meta}</div>
+    <div class="meta">${esc(it.seller)}${it.uploaded ? " · " + esc(ago(it.uploaded)) : ""}</div></div></a>`;
+}
+
+function renderView() {
+  renderChips();
+  const s = searches.find((x) => x.id === current);
+  if (!s) {
+    $("view").innerHTML = `<div class="empty"><b>Nessuna ricerca salvata</b>Crea una ricerca con le parole da escludere: il radar la controlla e ti segnala gli articoli nuovi.<br><br><button class="primary" type="button" id="first">Crea la prima ricerca</button></div>`;
+    return;
+  }
+  const r = results[s.id];
+  const nw = new Set(fresh[s.id] || []);
+  const onlyNew = !!s.onlyNew;
+  const list = r ? r.items.filter((i) => !onlyNew || nw.has(i.id)) : [];
+  const sub = r ? `${r.items.length} articoli · ${r.excluded} scartati dai filtri · aggiornato ${ago(r.at)}` : "Non ancora cercata in questa sessione";
+  const tags = [
+    ...words(s.exclude).map((w) => `<span class="tag no">${esc(w)}</span>`),
+    ...words(s.include).map((w) => `<span class="tag">+ ${esc(w)}</span>`),
+    s.min || s.max ? `<span class="tag">${esc(s.min || 0)}–${esc(s.max || "∞")} €</span>` : "",
+  ].join("");
+  $("view").innerHTML = `
+    <div class="bar"><h2>${esc(s.name || s.q)}<span>${esc(sub)}</span></h2>
+      <button type="button" class="ghost" id="onlyNew" aria-pressed="${onlyNew}">${onlyNew ? "Mostra tutti" : `Solo nuovi (${nw.size})`}</button>
+      ${nw.size ? '<button type="button" class="ghost" id="markSeen">Segna come visti</button>' : ""}
+      <button type="button" class="ghost" id="edit">Modifica</button></div>
+    ${tags ? `<div class="tags">${tags}</div>` : ""}
+    ${r && r.errors && r.errors.length ? `<div class="msg err">${r.errors.map(esc).join("<br>")}</div>` : ""}
+    ${!r ? `<div class="empty"><span class="spin"></span> Cerco…</div>`
+      : list.length ? `<div class="grid">${list.map((i) => card(i, nw.has(i.id))).join("")}</div>`
+      : `<div class="empty"><b>${onlyNew ? "Nessun articolo nuovo" : "Nessun risultato"}</b>${onlyNew ? "Quando arriva qualcosa lo trovi qui." : "Prova a togliere qualche parola esclusa o ad allargare il prezzo."}</div>`}`;
+}
+
+async function runSearch(s) {
+  const p = new URLSearchParams({ q: s.q, domain: s.domain || "it", order: s.order || "newest_first", pages: s.pages || 1 });
+  if (s.exclude) p.set("exclude", s.exclude);
+  if (s.include) p.set("include", s.include);
+  if (s.min) p.set("min", s.min);
+  if (s.max) p.set("max", s.max);
+  let body;
+  try {
+    const r = await fetch(`${API}/search?${p}`);
+    body = await r.json();
+    if (!r.ok) body = { items: [], excluded: 0, errors: [body.error || "HTTP " + r.status] };
+  } catch (e) {
+    body = { items: [], excluded: 0, errors: ["Il ponte non risponde: " + (e.message || e)] };
+  }
+  body.at = body.at || Date.now();
+  results[s.id] = body;
+  if (!body.errors.length || body.items.length) {
+    const known = new Set(seen[s.id] || []);
+    const first = !seen[s.id];
+    const added = body.items.filter((i) => !known.has(i.id)).map((i) => i.id);
+    if (!first && added.length) fresh[s.id] = [...new Set([...(fresh[s.id] || []), ...added])].slice(-500);
+    seen[s.id] = [...known, ...added].slice(-3000);
+    persist();
+    return first ? [] : body.items.filter((i) => added.includes(i.id));
+  }
+  return [];
+}
+
+function notify(s, items) {
+  if (!settings.notify || !items.length || !("Notification" in window) || Notification.permission !== "granted") return;
+  try {
+    const n = new Notification(`${items.length} nuovi in «${s.name || s.q}»`, {
+      body: items.slice(0, 3).map((i) => `${fmtMoney(i.price, i.currency)} · ${i.title}`).join("\n"), icon: "icon.svg", tag: s.id,
+    });
+    n.onclick = () => { window.focus(); current = s.id; persist(); renderView(); };
+  } catch {}
+}
+
+async function refreshAll(list = searches) {
+  if (busy || !list.length) return;
+  busy = true;
+  $("refresh").disabled = true;
+  $("status").innerHTML = '<span class="spin"></span> Aggiorno…';
+  for (const s of list) {
+    const added = await runSearch(s);
+    notify(s, added);
+    if (s.id === current) renderView(); else renderChips();
+  }
+  busy = false;
+  $("refresh").disabled = false;
+  $("status").textContent = "Ultimo controllo " + new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+  const missing = searches.filter((s) => !results[s.id]);
+  if (missing.length) refreshAll(missing); // ricerche create mentre aggiornavo
+}
+
+function schedule() {
+  clearInterval(timer);
+  if (settings.auto) timer = setInterval(() => refreshAll(), settings.every * 60000);
+  save("vr.settings", settings);
+}
+
+function openEditor(s) {
+  editing = s || null;
+  $("edTitle").textContent = s ? "Modifica ricerca" : "Nuova ricerca";
+  $("del").hidden = !s;
+  const v = s || { domain: "it", order: "newest_first", pages: 1 };
+  $("f_name").value = v.name || ""; $("f_q").value = v.q || ""; $("f_ex").value = v.exclude || ""; $("f_in").value = v.include || "";
+  $("f_min").value = v.min || ""; $("f_max").value = v.max || ""; $("f_order").value = v.order; $("f_dom").value = v.domain; $("f_pages").value = String(v.pages || 1);
+  $("dlg").showModal();
+}
+
+$("ed").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const v = {
+    name: $("f_name").value.trim(), q: $("f_q").value.trim(), exclude: $("f_ex").value.trim(), include: $("f_in").value.trim(),
+    min: $("f_min").value.replace(",", ".").trim(), max: $("f_max").value.replace(",", ".").trim(),
+    order: $("f_order").value, domain: $("f_dom").value, pages: Number($("f_pages").value),
+  };
+  if (!v.q) return;
+  let s;
+  if (editing) {
+    s = Object.assign(editing, v);
+    delete seen[s.id]; delete fresh[s.id]; delete results[s.id]; // criteri cambiati: si riparte da zero
+  } else {
+    s = { id: Date.now().toString(36), ...v };
+    searches.push(s);
+  }
+  current = s.id;
+  persist();
+  $("dlg").close();
+  renderView();
+  refreshAll([s]);
+});
+$("cancel").onclick = () => $("dlg").close();
+$("del").onclick = () => {
+  if (!editing) return;
+  if ($("del").dataset.sure !== "1") { $("del").dataset.sure = "1"; $("del").textContent = "Conferma eliminazione"; return; }
+  searches = searches.filter((x) => x !== editing);
+  delete seen[editing.id]; delete fresh[editing.id];
+  current = searches[0]?.id || null;
+  persist();
+  $("dlg").close();
+  renderView();
+};
+$("dlg").addEventListener("close", () => { $("del").dataset.sure = ""; $("del").textContent = "Elimina"; });
+
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("button");
+  if (!t) return;
+  if (t.id === "add" || t.id === "first") openEditor(null);
+  else if (t.dataset.id) { current = t.dataset.id; persist(); renderView(); if (!results[current]) refreshAll(searches.filter((s) => s.id === current)); }
+  else if (t.id === "edit") openEditor(searches.find((s) => s.id === current));
+  else if (t.id === "markSeen") { fresh[current] = []; persist(); renderView(); }
+  else if (t.id === "onlyNew") { const s = searches.find((x) => x.id === current); s.onlyNew = !s.onlyNew; persist(); renderView(); }
+});
+$("refresh").onclick = () => refreshAll();
+$("auto").checked = settings.auto;
+$("every").value = String(settings.every);
+$("notify").checked = settings.notify && "Notification" in window && Notification.permission === "granted";
+$("auto").onchange = () => { settings.auto = $("auto").checked; schedule(); };
+$("every").onchange = () => { settings.every = Number($("every").value); schedule(); };
+$("notify").onchange = async () => {
+  if ($("notify").checked) {
+    if (!("Notification" in window)) { $("notify").checked = false; $("errors").innerHTML = '<div class="msg err">Questo browser non supporta le notifiche. Su iPhone servono l\'app aggiunta alla schermata Home e iOS 16.4 o successivo.</div>'; return; }
+    try { const p = await Notification.requestPermission(); $("notify").checked = p === "granted"; } catch { $("notify").checked = false; }
+  }
+  settings.notify = $("notify").checked;
+  save("vr.settings", settings);
+};
+document.addEventListener("visibilitychange", () => { if (!document.hidden) renderView(); });
+
+renderView();
+schedule();
+refreshAll();
+}
+</script>
+</body>
+</html>

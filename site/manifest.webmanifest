@@ -1,0 +1,9 @@
+{
+  "name": "Vinted Radar",
+  "short_name": "Radar",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#1d2b44",
+  "theme_color": "#1d2b44",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

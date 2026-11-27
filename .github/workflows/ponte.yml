@@ -1,0 +1,47 @@
+name: Pubblica il ponte
+on:
+  push:
+    branches: [main]
+    paths: ["worker/**", "wrangler.toml", ".github/workflows/ponte.yml"]
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Controlla il token
+        id: token
+        env: { TOKEN: "${{ secrets.CLOUDFLARE_API_TOKEN }}" }
+        run: if [ -z "$TOKEN" ]; then echo "ok=false" >> "$GITHUB_OUTPUT"; echo "Secret Cloudflare mancanti"; else echo "ok=true" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.token.outputs.ok == 'true'
+        run: node --test tests/worker.test.mjs
+      - if: steps.token.outputs.ok == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Verifica con Vinted vero
+        if: steps.token.outputs.ok == 'true'
+        run: |
+          sleep 15
+          B="https://vinted-radar.luca-saglia-work.workers.dev"
+          {
+            echo "Verifica del $(date -u +%FT%TZ) su ${GITHUB_SHA::7}"
+            echo "--- /health"
+            curl -sS -m 40 "$B/health" || echo "curl fallito"
+            echo; echo "--- /search?q=north+face&exclude=bambino"
+            curl -sS -m 60 "$B/search?q=north+face&exclude=bambino" | python3 -c 'import sys,json
+          d=json.load(sys.stdin); print("ricevuti",d.get("fetched"),"tenuti",len(d.get("items",[])),"scartati",d.get("excluded"),"errori",d.get("errors"))
+          for i in d.get("items",[])[:3]: print(" -",i["price"],i["currency"],i["title"][:60])' || echo "risposta non leggibile"
+          } | tee report.txt
+      - name: Salva il rapporto
+        if: steps.token.outputs.ok == 'true'
+        continue-on-error: true
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add report.txt
+          git diff --cached --quiet || git commit -m "Aggiorna rapporto ponte [skip ci]"
+          git pull --rebase origin main || git rebase --abort
+          git push

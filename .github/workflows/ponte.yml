@@ -37,6 +37,8 @@ jobs:
           for x in d.get("dropped",[])[:8]: print(" x",x["price"],x["title"][:50],"->",x["reason"])
           for i in d.get("items",[])[:3]: print(" -",i["price"],i["currency"],i["title"][:60])' || echo "risposta non leggibile"
             done
+            echo; echo "--- campi di un articolo"
+            curl -sS -m 60 "$B/search?q=iphone&deep=0&debug=1" | head -c 2500
           } | tee report.txt
       - name: Salva il rapporto
         if: steps.token.outputs.ok == 'true'

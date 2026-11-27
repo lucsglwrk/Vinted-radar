@@ -63,7 +63,7 @@ export function parseQuery(params) {
   const include = parseWords(params.get("include"));
   if (!q && !include.length) throw new Error("Scrivi cosa cercare");
   const on = (k) => params.get(k) !== "0";
-  return { q, domain, order, pages, min, max, exclude, include, scam: on("scam"), deep: on("deep"), lowprice: on("lowprice") };
+  return { q, domain, order, pages, min, max, exclude, include, scam: on("scam"), deep: on("deep"), lowprice: on("lowprice"), debug: params.get("debug") === "1" };
 }
 
 export function buildCatalogUrl(query, page) {
@@ -104,6 +104,7 @@ export function normalizeItem(it, domain = "it") {
     seller: String((it.user && it.user.login) || ""),
     favourites: Number(it.favourite_count) || 0,
     uploaded: ts ? Number(ts) * 1000 : null,
+    description: typeof it.description === "string" ? it.description : "",
   };
 }
 
@@ -313,19 +314,22 @@ export async function search(query) {
       else unchecked++;
     }
     let failures = 0;
+    const codes = {};
     if (todo.length) {
       const sess = await getSession(query.domain);
       for (let i = 0; i < todo.length; i += 6) {
         await Promise.all(todo.slice(i, i + 6).map(async (it) => {
           try { descriptions.set(it.id, await fetchDescription(query.domain, it.id, sess)); }
-          catch { failures++; unchecked++; }
+          catch (e) { failures++; unchecked++; const c = String(e.message || e); codes[c] = (codes[c] || 0) + 1; }
         }));
       }
     }
     checked = descriptions.size;
-    if (failures) errors.push(`${failures} descrizioni non lette (Vinted non ha risposto)`);
+    if (failures) errors.push(`${failures} descrizioni non lette (${Object.entries(codes).map(([c, n]) => `${c} ×${n}`).join(", ")})`);
   }
+  for (const it of items) if (it.description && !descriptions.has(it.id)) descriptions.set(it.id, it.description);
   const { kept, excluded, dropped } = applyFilters(items, query, descriptions);
+  if (query.debug) return { keys: raw[0] ? Object.keys(raw[0]) : [], sample: raw[0] || null, errors };
   const reasons = {};
   for (const d of dropped) { const k = d.reason.split(":")[0].split(" (")[0].replace(/ «.*/, ""); reasons[k] = (reasons[k] || 0) + 1; }
   return { items: kept, fetched: items.length, excluded, reasons, dropped: dropped.slice(0, 100), checked, unchecked, errors };

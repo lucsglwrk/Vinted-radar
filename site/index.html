@@ -63,6 +63,17 @@ textarea{min-height:70px;resize:vertical}
 .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .acts .del{margin-right:auto;color:var(--accent)}
+.guard{border:1px solid var(--line);border-radius:12px;padding:10px 14px 12px;margin:0;display:grid;gap:10px}
+.guard legend{font-weight:600;font-size:14px;padding:0 6px}
+label.chk{display:flex;gap:10px;align-items:flex-start;font-weight:600}
+label.chk input{width:20px;height:20px;min-height:0;margin-top:2px;flex:none}
+label.chk em{display:block}
+.drop{list-style:none;margin:0 0 18px;padding:0;border:1px solid var(--line);border-radius:12px}
+.drop li{display:flex;gap:10px;padding:10px 14px;border-top:1px solid var(--line);font-size:14px;align-items:baseline}
+.drop li:first-child{border-top:0}
+.drop a{color:inherit;flex:1}
+.drop .why{color:var(--accent);font-size:13px;text-align:right}
+.drop .p{white-space:nowrap;font-weight:600}
 .set{display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:14px;color:var(--mute);margin-top:28px;border-top:1px solid var(--line);padding-top:16px}
 .set label{display:flex;align-items:center;gap:8px;font-weight:400}
 .set input[type=checkbox]{width:20px;height:20px;min-height:0}
@@ -70,7 +81,7 @@ textarea{min-height:70px;resize:vertical}
 .spin{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:r .8s linear infinite;vertical-align:-2px}
 @keyframes r{to{transform:rotate(1turn)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}}
-@media(max-width:600px){.top h1{font-size:22px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.row{grid-template-columns:minmax(0,1fr)}.bar button{min-height:40px;padding:0 12px;font-size:14px}.bar h2{flex-basis:100%}}
+@media(max-width:600px){.drop li{flex-wrap:wrap}.drop a{flex-basis:100%}.drop .why{text-align:left}.top h1{font-size:22px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.row{grid-template-columns:minmax(0,1fr)}.bar button{min-height:40px;padding:0 12px;font-size:14px}.bar h2{flex-basis:100%}}
 </style>
 </head>
 <body>
@@ -114,6 +125,11 @@ textarea{min-height:70px;resize:vertical}
         <option value="at">Austria</option><option value="be">Belgio</option><option value="nl">Paesi Bassi</option><option value="pt">Portogallo</option>
         <option value="pl">Polonia</option><option value="co.uk">Regno Unito</option><option value="com">Stati Uniti</option></select></label>
     </div>
+    <fieldset class="guard"><legend>Protezione</legend>
+      <label class="chk"><input type="checkbox" id="f_scam" checked><span>Escludi annunci truffa <em>«vendo solo foto», «scatola vuota», «photo only»…</em></span></label>
+      <label class="chk"><input type="checkbox" id="f_deep" checked><span>Controlla anche le descrizioni <em>più lento; vale anche per le parole escluse</em></span></label>
+      <label class="chk"><input type="checkbox" id="f_low" checked><span>Nascondi i prezzi troppo bassi <em>sotto un quinto del prezzo tipico della ricerca</em></span></label>
+    </fieldset>
     <label>Quanti risultati leggere<select id="f_pages"><option value="1">96 (1 pagina)</option><option value="2">192 (2 pagine)</option><option value="3">288 (3 pagine)</option></select></label>
     <div class="acts">
       <button type="button" class="ghost del" id="del">Elimina</button>
@@ -182,7 +198,9 @@ function renderView() {
   const nw = new Set(fresh[s.id] || []);
   const onlyNew = !!s.onlyNew;
   const list = r ? r.items.filter((i) => !onlyNew || nw.has(i.id)) : [];
-  const sub = r ? `${r.items.length} articoli · ${r.excluded} scartati dai filtri · aggiornato ${ago(r.at)}` : "Non ancora cercata in questa sessione";
+  const why = r && r.reasons ? Object.entries(r.reasons).map(([k, n]) => `${n} ${k}`).join(", ") : "";
+  const sub = r ? `${r.items.length} articoli · ${r.excluded} scartati${why ? ` (${why})` : ""}${r.checked ? ` · ${r.checked} descrizioni lette` : ""}${r.unchecked ? `, ${r.unchecked} non lette` : ""} · aggiornato ${ago(r.at)}` : "Non ancora cercata in questa sessione";
+  const drops = r && r.dropped ? r.dropped : [];
   const tags = [
     ...words(s.exclude).map((w) => `<span class="tag no">${esc(w)}</span>`),
     ...words(s.include).map((w) => `<span class="tag">+ ${esc(w)}</span>`),
@@ -192,7 +210,9 @@ function renderView() {
     <div class="bar"><h2>${esc(s.name || s.q)}<span>${esc(sub)}</span></h2>
       <button type="button" class="ghost" id="onlyNew" aria-pressed="${onlyNew}">${onlyNew ? "Mostra tutti" : `Solo nuovi (${nw.size})`}</button>
       ${nw.size ? '<button type="button" class="ghost" id="markSeen">Segna come visti</button>' : ""}
+      ${drops.length ? `<button type="button" class="ghost" id="showDrop" aria-pressed="${!!s.showDrop}">${s.showDrop ? "Nascondi scartati" : `Scartati (${drops.length})`}</button>` : ""}
       <button type="button" class="ghost" id="edit">Modifica</button></div>
+    ${s.showDrop && drops.length ? `<ul class="drop">${drops.map((d) => `<li><a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.title)}</a><span class="p">${esc(fmtMoney(d.price, d.currency))}</span><span class="why">${esc(d.reason)}</span></li>`).join("")}</ul>` : ""}
     ${tags ? `<div class="tags">${tags}</div>` : ""}
     ${r && r.errors && r.errors.length ? `<div class="msg err">${r.errors.map(esc).join("<br>")}</div>` : ""}
     ${!r ? `<div class="empty"><span class="spin"></span> Cerco…</div>`
@@ -206,6 +226,9 @@ async function runSearch(s) {
   if (s.include) p.set("include", s.include);
   if (s.min) p.set("min", s.min);
   if (s.max) p.set("max", s.max);
+  p.set("scam", s.scam === false ? "0" : "1");
+  p.set("deep", s.deep === false ? "0" : "1");
+  p.set("lowprice", s.lowprice === false ? "0" : "1");
   let body;
   try {
     const r = await fetch(`${API}/search?${p}`);
@@ -267,7 +290,8 @@ function openEditor(s) {
   $("del").hidden = !s;
   const v = s || { domain: "it", order: "newest_first", pages: 1 };
   $("f_name").value = v.name || ""; $("f_q").value = v.q || ""; $("f_ex").value = v.exclude || ""; $("f_in").value = v.include || "";
-  $("f_min").value = v.min || ""; $("f_max").value = v.max || ""; $("f_order").value = v.order; $("f_dom").value = v.domain; $("f_pages").value = String(v.pages || 1);
+  $("f_min").value = v.min || ""; $("f_max").value = v.max || ""; $("f_order").value = v.order || "newest_first"; $("f_dom").value = v.domain || "it"; $("f_pages").value = String(v.pages || 1);
+  $("f_scam").checked = v.scam !== false; $("f_deep").checked = v.deep !== false; $("f_low").checked = v.lowprice !== false;
   $("dlg").showModal();
 }
 
@@ -277,6 +301,7 @@ $("ed").addEventListener("submit", (e) => {
     name: $("f_name").value.trim(), q: $("f_q").value.trim(), exclude: $("f_ex").value.trim(), include: $("f_in").value.trim(),
     min: $("f_min").value.replace(",", ".").trim(), max: $("f_max").value.replace(",", ".").trim(),
     order: $("f_order").value, domain: $("f_dom").value, pages: Number($("f_pages").value),
+    scam: $("f_scam").checked, deep: $("f_deep").checked, lowprice: $("f_low").checked,
   };
   if (!v.q) return;
   let s;
@@ -313,6 +338,7 @@ document.addEventListener("click", (e) => {
   else if (t.dataset.id) { current = t.dataset.id; persist(); renderView(); if (!results[current]) refreshAll(searches.filter((s) => s.id === current)); }
   else if (t.id === "edit") openEditor(searches.find((s) => s.id === current));
   else if (t.id === "markSeen") { fresh[current] = []; persist(); renderView(); }
+  else if (t.id === "showDrop") { const s = searches.find((x) => x.id === current); s.showDrop = !s.showDrop; persist(); renderView(); }
   else if (t.id === "onlyNew") { const s = searches.find((x) => x.id === current); s.onlyNew = !s.onlyNew; persist(); renderView(); }
 });
 $("refresh").onclick = () => refreshAll();

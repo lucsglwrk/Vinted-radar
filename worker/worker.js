@@ -1,5 +1,5 @@
 // Ponte Cloudflare per Vinted Radar.
-// Versione 1.1.0
+// Versione 1.2.0
 // Rotte fisse:
 //   GET /health                      stato del ponte e della sessione Vinted
 //   GET /search?q=...&exclude=a,b    ricerca nel catalogo, risultati già filtrati
@@ -18,12 +18,17 @@ const UA = "Mozilla/5.0 (compatible; VintedRadar/1.0; uso personale)";
 const sessions = new Map(); // dominio -> { cookie, anonId, expires }
 const LOCALES = { it: "it-IT", fr: "fr-FR", es: "es-ES", de: "de-DE", at: "de-AT", be: "fr-BE", nl: "nl-NL", pt: "pt-PT", pl: "pl-PL", "co.uk": "en-GB", com: "en-US" };
 const results = new Map();  // url -> { body, expires }
+const descCache = new Map(); // dominio:id -> { text, expires }
+const DESC_TTL_MS = 6 * 60 * 60 * 1000;
+const LOW_PRICE_RATIO = 0.2;
+const SUBREQUEST_BUDGET = 45; // il piano gratuito permette 50 sottorichieste per chiamata
 
 export function normalizeText(s) {
   return String(s ?? "")
     .toLowerCase()
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
+    .replace(/[\u2018\u2019`]/g, "'")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -57,7 +62,8 @@ export function parseQuery(params) {
   const exclude = parseWords(params.get("exclude"));
   const include = parseWords(params.get("include"));
   if (!q && !include.length) throw new Error("Scrivi cosa cercare");
-  return { q, domain, order, pages, min, max, exclude, include };
+  const on = (k) => params.get(k) !== "0";
+  return { q, domain, order, pages, min, max, exclude, include, scam: on("scam"), deep: on("deep"), lowprice: on("lowprice") };
 }
 
 export function buildCatalogUrl(query, page) {
@@ -101,22 +107,123 @@ export function normalizeItem(it, domain = "it") {
   };
 }
 
-// Esclude un articolo se titolo, marca o taglia contengono una parola vietata;
-// se ci sono parole obbligatorie, devono esserci tutte.
-export function applyFilters(items, query) {
+// Frasi tipiche degli annunci truffa ("vendo solo la foto", "scatola vuota"...),
+// in italiano e nelle lingue che compaiono su vinted.it. Il testo è già normalizzato
+// (minuscolo, senza accenti).
+export const SCAM_PATTERNS = [
+  /\bsolo (?:la |una |le |l'|l )?(?:foto|immagin[ei])\b/,
+  /\bvendo (?:solo )?(?:la |una |le |l'|l )?(?:foto|immagin[ei])\b/,
+  /\b(?:foto|immagine) (?:del|dell|della|dello) (?:prodotto|articolo|oggetto|telefono|cellulare)\b/,
+  /\bimmagine digitale\b/,
+  /\bfoto stampat[ae]\b/,
+  /\bsolo (?:la )?scatola\b/,
+  /\bscatola vuota\b/,
+  /\bnon (?:e|si tratta di) (?:il|l|un|una) (?:prodotto|oggetto|articolo|telefono|cellulare) (?:vero|reale|fisico)\b/,
+  /\b(?:only|just) (?:a |the )?(?:photo|picture|image|box)\b/,
+  /\b(?:photo|picture|image|box) only\b/,
+  /\bempty box\b/,
+  /\bprinted (?:photo|picture)\b/,
+  /\bseulement (?:la |une )?(?:photo|boite)\b/,
+  /\b(?:photo|boite) (?:uniquement|seulement)\b/,
+  /\bboite vide\b/,
+  /\bnur (?:das |ein |den )?(?:foto|bild|karton)\b/,
+  /\bleerer? karton\b/,
+  /\bsolo (?:la |una )?(?:imagen|caja)\b/,
+  /\bcaja vacia\b/,
+  /\balleen (?:de |een )?(?:foto|doos)\b/,
+  /\blege doos\b/,
+  /\bscreenshot\b/,
+];
+
+export function scamReason(text) {
+  const t = normalizeText(text);
+  for (const re of SCAM_PATTERNS) {
+    const m = t.match(re);
+    if (m) return m[0];
+  }
+  return null;
+}
+
+function median(nums) {
+  const a = nums.filter((n) => n !== null && n > 0).sort((x, y) => x - y);
+  if (!a.length) return null;
+  const m = a.length >> 1;
+  return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+}
+
+// Filtra gli articoli e dice perché ognuno è stato scartato.
+// Parole escluse e frasi truffa valgono su titolo, marca, taglia e, se letta, descrizione;
+// le parole obbligatorie solo su titolo, marca e taglia.
+export function applyFilters(items, query, descriptions = new Map()) {
   const kept = [];
-  let excluded = 0;
+  const dropped = [];
+  const ref = query.lowprice && items.length >= 8 ? median(items.map((i) => i.price)) : null;
   for (const it of items) {
-    const hay = normalizeText(`${it.title} ${it.brand} ${it.size}`);
-    const bad = query.exclude.some((w) => hay.includes(w));
-    const missing = query.include.some((w) => !hay.includes(w));
-    const priceOut =
-      (query.min !== null && it.price !== null && it.price < query.min) ||
-      (query.max !== null && it.price !== null && it.price > query.max);
-    if (bad || missing || priceOut) excluded++;
+    const base = normalizeText(`${it.title} ${it.brand} ${it.size}`);
+    const desc = descriptions.get(it.id);
+    const all = desc ? `${base} ${normalizeText(desc)}` : base;
+    let reason = null;
+    const bad = query.exclude.find((w) => all.includes(w));
+    if (bad) reason = `parola esclusa «${bad}»`;
+    if (!reason && query.include.some((w) => !base.includes(w))) reason = "manca una parola obbligatoria";
+    if (!reason && it.price !== null &&
+        ((query.min !== null && it.price < query.min) || (query.max !== null && it.price > query.max))) {
+      reason = "fuori dal prezzo";
+    }
+    if (!reason && query.scam) {
+      const s = scamReason(all);
+      if (s) reason = `possibile truffa: «${s}»`;
+    }
+    if (!reason && ref !== null && it.price !== null && it.price < ref * LOW_PRICE_RATIO) {
+      reason = `prezzo sospetto (mediana ${ref.toFixed(0)})`;
+    }
+    if (reason) dropped.push({ id: it.id, title: it.title, price: it.price, currency: it.currency, url: it.url, reason });
     else kept.push(it);
   }
-  return { kept, excluded };
+  return { kept, excluded: dropped.length, dropped };
+}
+
+// Legge la descrizione dalla pagina pubblica dell'articolo (meta og:description),
+// come fa vinted_scraper: l'endpoint JSON dei dettagli è bloccato dall'anti-bot.
+export function extractDescription(html) {
+  const m = html.match(/<meta[^>]+(?:property|name)=["'](?:og:description|description)["'][^>]*>/i);
+  if (!m) return null;
+  const c = m[0].match(/content=["']([^"']*)["']/i);
+  if (!c) return null;
+  return c[1]
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+}
+
+async function readHead(r, maxBytes = 200000) {
+  const reader = r.body.getReader();
+  const dec = new TextDecoder();
+  let html = "";
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    html += dec.decode(value, { stream: true });
+    if (/og:description["'][^>]*>/i.test(html) || html.includes("</head>") || size > maxBytes) break;
+  }
+  reader.cancel().catch(() => {});
+  return html;
+}
+
+async function fetchDescription(domain, id, sess) {
+  const key = `${domain}:${id}`;
+  const hit = descCache.get(key);
+  if (hit && hit.expires > Date.now()) return hit.text;
+  const r = await fetch(`https://www.vinted.${domain}/items/${id}`, {
+    headers: { "User-Agent": UA, Accept: "text/html", "Accept-Language": `${LOCALES[domain]},en;q=0.5`, Cookie: sess.cookie },
+  });
+  if (!r.ok) { r.body && r.body.cancel(); throw new Error(`HTTP ${r.status}`); }
+  const text = extractDescription(await readHead(r)) || "";
+  descCache.set(key, { text, expires: Date.now() + DESC_TTL_MS });
+  if (descCache.size > 5000) descCache.delete(descCache.keys().next().value);
+  return text;
 }
 
 export function extractCookies(headers) {
@@ -191,8 +298,37 @@ export async function search(query) {
     seen.add(it.id);
     items.push(normalizeItem(it, query.domain));
   }
-  const { kept, excluded } = applyFilters(items, query);
-  return { items: kept, fetched: items.length, excluded, errors };
+  // Prima passata senza descrizioni: si leggono le descrizioni solo di chi la supera.
+  const descriptions = new Map();
+  let checked = 0;
+  let unchecked = 0;
+  if (query.deep && (query.scam || query.exclude.length)) {
+    const first = applyFilters(items, query).kept;
+    const cached = (it) => { const h = descCache.get(`${query.domain}:${it.id}`); return h && h.expires > Date.now(); };
+    let budget = SUBREQUEST_BUDGET - 2 - query.pages * 2;
+    const todo = [];
+    for (const it of first) {
+      if (cached(it)) descriptions.set(it.id, descCache.get(`${query.domain}:${it.id}`).text);
+      else if (budget > 0) { todo.push(it); budget--; }
+      else unchecked++;
+    }
+    let failures = 0;
+    if (todo.length) {
+      const sess = await getSession(query.domain);
+      for (let i = 0; i < todo.length; i += 6) {
+        await Promise.all(todo.slice(i, i + 6).map(async (it) => {
+          try { descriptions.set(it.id, await fetchDescription(query.domain, it.id, sess)); }
+          catch { failures++; unchecked++; }
+        }));
+      }
+    }
+    checked = descriptions.size;
+    if (failures) errors.push(`${failures} descrizioni non lette (Vinted non ha risposto)`);
+  }
+  const { kept, excluded, dropped } = applyFilters(items, query, descriptions);
+  const reasons = {};
+  for (const d of dropped) { const k = d.reason.split(":")[0].split(" (")[0].replace(/ «.*/, ""); reasons[k] = (reasons[k] || 0) + 1; }
+  return { items: kept, fetched: items.length, excluded, reasons, dropped: dropped.slice(0, 100), checked, unchecked, errors };
 }
 
 function cors(origin) {
@@ -250,4 +386,5 @@ export default {
 export function _resetForTests() {
   sessions.clear();
   results.clear();
+  descCache.clear();
 }

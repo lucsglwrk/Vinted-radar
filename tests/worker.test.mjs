@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import worker, {
   parseWords, parseQuery, buildCatalogUrl, normalizeItem, applyFilters, extractCookies, _resetForTests,
+  scamReason, extractDescription,
 } from "../worker/worker.js";
 
 const sample = (over = {}) => ({
@@ -67,21 +68,25 @@ test("extractCookies legge Set-Cookie", () => {
   assert.deepEqual(extractCookies(h), { access_token_web: "abc", anon_id: "xyz" });
 });
 
-test("il Worker cerca, filtra e mette CORS", async () => {
+test("il Worker cerca, legge le descrizioni, scarta le truffe e mette CORS", async () => {
   _resetForTests();
-  const calls = [];
   globalThis.fetch = async (url, init) => {
-    calls.push(String(url));
-    if (String(url) === "https://www.vinted.it/") {
+    const u = String(url);
+    if (u === "https://www.vinted.it/") {
       const h = new Headers();
       h.append("Set-Cookie", "access_token_web=tok; Path=/");
       h.set("X-Anon-Id", "anon-1");
       return new Response("<html></html>", { status: 200, headers: h });
     }
+    if (u.startsWith("https://www.vinted.it/items/")) {
+      const id = u.split("/").pop();
+      const d = id === "9" ? "iPhone nuovo. Attenzione: vendo solo la foto!" : "Usata poco, nessun difetto";
+      return new Response(`<html><head><meta property="og:description" content="${d}" /></head><body>x</body></html>`);
+    }
     assert.match(init.headers.Cookie, /access_token_web=tok/);
     assert.equal(init.headers["X-Anon-Id"], "anon-1");
-    assert.match(String(url), /^https:\/\/api\.vinted\.it\/svc-catalogue\/items\?/);
-    return Response.json({ items: [sample({ id: 7 }), sample({ id: 8, title: "Giacca replica" })] });
+    assert.match(u, /^https:\/\/api\.vinted\.it\/svc-catalogue\/items\?/);
+    return Response.json({ items: [sample({ id: 7 }), sample({ id: 8, title: "Giacca replica" }), sample({ id: 9 })] });
   };
   const r = await worker.fetch(new Request("https://w.dev/search?q=giacca&exclude=replica",
     { headers: { Origin: "https://lucsglwrk.github.io" } }));
@@ -89,8 +94,34 @@ test("il Worker cerca, filtra e mette CORS", async () => {
   assert.equal(r.headers.get("Access-Control-Allow-Origin"), "https://lucsglwrk.github.io");
   const body = await r.json();
   assert.deepEqual(body.items.map((i) => i.id), [7]);
-  assert.equal(body.excluded, 1);
+  assert.equal(body.excluded, 2);
+  assert.equal(body.checked, 2);
+  assert.deepEqual(body.dropped.map((d) => d.id).sort(), [8, 9]);
+  assert.match(body.dropped.find((d) => d.id === 9).reason, /possibile truffa/);
   assert.deepEqual(body.errors, []);
+});
+
+test("le frasi truffa vengono riconosciute, quelle normali no", () => {
+  for (const t of ["Vendo SOLO FOTO", "vendo la foto del telefono", "Scatola vuota originale", "photo only, no phone",
+                   "Nur das Foto", "seulement la photo", "alleen de foto", "Si vende solo l'immagine"]) {
+    assert.ok(scamReason(t), t);
+  }
+  for (const t of ["Foto reali, spedisco subito", "Come da foto", "Altre foto su richiesta", "Con scatola originale"]) {
+    assert.equal(scamReason(t), null, t);
+  }
+});
+
+test("prezzo sospetto rispetto alla mediana", () => {
+  const items = Array.from({ length: 10 }, (_, i) => normalizeItem(sample({ id: i, price: i === 0 ? "5" : "300" })));
+  const on = applyFilters(items, parseQuery(new URLSearchParams("q=x")));
+  assert.deepEqual(on.dropped.map((d) => d.id), [0]);
+  const off = applyFilters(items, parseQuery(new URLSearchParams("q=x&lowprice=0")));
+  assert.equal(off.dropped.length, 0);
+});
+
+test("extractDescription decodifica le entità", () => {
+  assert.equal(extractDescription('<meta property="og:description" content="Vendo l&#39;immagine &amp; basta">'), "Vendo l'immagine & basta");
+  assert.equal(extractDescription("<html></html>"), null);
 });
 
 test("il Worker riporta l'errore se Vinted rifiuta", async () => {

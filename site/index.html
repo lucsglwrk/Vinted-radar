@@ -127,8 +127,8 @@ label.chk em{display:block}
     </div>
     <fieldset class="guard"><legend>Protezione</legend>
       <label class="chk"><input type="checkbox" id="f_scam" checked><span>Escludi annunci truffa <em>«vendo solo foto», «scatola vuota», «photo only»…</em></span></label>
-      <label class="chk"><input type="checkbox" id="f_deep" checked><span>Controlla anche le descrizioni <em>più lento; vale anche per le parole escluse</em></span></label>
-      <label class="chk"><input type="checkbox" id="f_low" checked><span>Nascondi i prezzi troppo bassi <em>sotto un quinto del prezzo tipico della ricerca</em></span></label>
+      <label class="chk"><input type="checkbox" id="f_deep" checked><span>Controlla anche le descrizioni <em>vale anche per le parole escluse; fino a 20 nuove per aggiornamento, le altre ai successivi</em></span></label>
+      <label class="chk"><input type="checkbox" id="f_low"><span>Nascondi i prezzi troppo bassi <em>sotto un quinto del prezzo tipico; utile solo se la ricerca è precisa, altrimenti scarta accessori economici</em></span></label>
     </fieldset>
     <label>Quanti risultati leggere<select id="f_pages"><option value="1">96 (1 pagina)</option><option value="2">192 (2 pagine)</option><option value="3">288 (3 pagine)</option></select></label>
     <div class="acts">
@@ -228,7 +228,7 @@ async function runSearch(s) {
   if (s.max) p.set("max", s.max);
   p.set("scam", s.scam === false ? "0" : "1");
   p.set("deep", s.deep === false ? "0" : "1");
-  p.set("lowprice", s.lowprice === false ? "0" : "1");
+  p.set("lowprice", s.lowprice === true ? "1" : "0");
   let body;
   try {
     const r = await fetch(`${API}/search?${p}`);
@@ -291,7 +291,7 @@ function openEditor(s) {
   const v = s || { domain: "it", order: "newest_first", pages: 1 };
   $("f_name").value = v.name || ""; $("f_q").value = v.q || ""; $("f_ex").value = v.exclude || ""; $("f_in").value = v.include || "";
   $("f_min").value = v.min || ""; $("f_max").value = v.max || ""; $("f_order").value = v.order || "newest_first"; $("f_dom").value = v.domain || "it"; $("f_pages").value = String(v.pages || 1);
-  $("f_scam").checked = v.scam !== false; $("f_deep").checked = v.deep !== false; $("f_low").checked = v.lowprice !== false;
+  $("f_scam").checked = v.scam !== false; $("f_deep").checked = v.deep !== false; $("f_low").checked = v.lowprice === true;
   $("dlg").showModal();
 }
 

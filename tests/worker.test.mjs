@@ -79,14 +79,15 @@ test("il Worker cerca, legge le descrizioni, scarta le truffe e mette CORS", asy
       return new Response("<html></html>", { status: 200, headers: h });
     }
     if (u.startsWith("https://www.vinted.it/items/")) {
-      const id = u.split("/").pop();
+      const id = u.split("/").pop().split("-")[0];
       const d = id === "9" ? "iPhone nuovo. Attenzione: vendo solo la foto!" : "Usata poco, nessun difetto";
       return new Response(`<html><head><meta property="og:description" content="${d}" /></head><body>x</body></html>`);
     }
     assert.match(init.headers.Cookie, /access_token_web=tok/);
     assert.equal(init.headers["X-Anon-Id"], "anon-1");
     assert.match(u, /^https:\/\/api\.vinted\.it\/svc-catalogue\/items\?/);
-    return Response.json({ items: [sample({ id: 7 }), sample({ id: 8, title: "Giacca replica" }), sample({ id: 9 })] });
+    const mk = (id, o = {}) => sample({ id, url: `https://www.vinted.it/items/${id}-giacca`, ...o });
+    return Response.json({ items: [mk(7), mk(8, { title: "Giacca replica" }), mk(9)] });
   };
   const r = await worker.fetch(new Request("https://w.dev/search?q=giacca&exclude=replica",
     { headers: { Origin: "https://lucsglwrk.github.io" } }));
@@ -113,10 +114,34 @@ test("le frasi truffa vengono riconosciute, quelle normali no", () => {
 
 test("prezzo sospetto rispetto alla mediana", () => {
   const items = Array.from({ length: 10 }, (_, i) => normalizeItem(sample({ id: i, price: i === 0 ? "5" : "300" })));
-  const on = applyFilters(items, parseQuery(new URLSearchParams("q=x")));
+  const on = applyFilters(items, parseQuery(new URLSearchParams("q=x&lowprice=1")));
   assert.deepEqual(on.dropped.map((d) => d.id), [0]);
-  const off = applyFilters(items, parseQuery(new URLSearchParams("q=x&lowprice=0")));
+  const off = applyFilters(items, parseQuery(new URLSearchParams("q=x")));
   assert.equal(off.dropped.length, 0);
+});
+
+test("marca e condizioni dal riquadro del nuovo endpoint", () => {
+  const it = normalizeItem({ id: 5, title: "Iphone 17", price: { amount: "700.0", currency_code: "EUR" },
+    item_box: { accessibility_label: "Iphone 17, Brand: Apple, Condizioni: Nuovo, 700.00 €", second_line: "Nuovo con cartellino" } });
+  assert.equal(it.brand, "Apple");
+  assert.equal(it.status, "Nuovo con cartellino");
+});
+
+test("al primo 429 il Worker smette di leggere descrizioni", async () => {
+  _resetForTests();
+  let pages = 0;
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u === "https://www.vinted.it/") {
+      const h = new Headers(); h.append("Set-Cookie", "access_token_web=tok"); return new Response("", { headers: h });
+    }
+    if (u.includes("/items/")) { pages++; return new Response("slow down", { status: 429 }); }
+    return Response.json({ items: Array.from({ length: 30 }, (_, i) => sample({ id: 100 + i, url: `https://www.vinted.it/items/${100 + i}-giacca` })) });
+  };
+  const body = await (await worker.fetch(new Request("https://w.dev/search?q=giacca"))).json();
+  assert.ok(pages <= 3, `richieste dopo il 429: ${pages}`);
+  assert.equal(body.items.length, 30);
+  assert.match(body.errors[0], /rallentare/);
 });
 
 test("extractDescription decodifica le entità", () => {

@@ -30,15 +30,13 @@ jobs:
             echo "Verifica del $(date -u +%FT%TZ) su ${GITHUB_SHA::7}"
             echo "--- /health"
             curl -sS -m 40 "$B/health" || echo "curl fallito"
-            for Q in "north+face&exclude=bambino" "iphone+15+pro"; do
+            for Q in "north+face&exclude=bambino" "iphone+15+pro&min=150" "iphone+15+pro&min=150"; do
               echo; echo "--- /search?q=$Q"
               curl -sS -m 90 "$B/search?q=$Q" | python3 -c 'import sys,json
           d=json.load(sys.stdin); print("ricevuti",d.get("fetched"),"tenuti",len(d.get("items",[])),"scartati",d.get("excluded"),d.get("reasons"),"descrizioni lette",d.get("checked"),"non lette",d.get("unchecked"),"errori",d.get("errors"))
           for x in d.get("dropped",[])[:8]: print(" x",x["price"],x["title"][:50],"->",x["reason"])
           for i in d.get("items",[])[:3]: print(" -",i["price"],i["currency"],i["title"][:60])' || echo "risposta non leggibile"
             done
-            echo; echo "--- campi di un articolo"
-            curl -sS -m 60 "$B/search?q=iphone&deep=0&debug=1" | head -c 2500
           } | tee report.txt
       - name: Salva il rapporto
         if: steps.token.outputs.ok == 'true'

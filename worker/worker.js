@@ -1,5 +1,5 @@
 // Ponte Cloudflare per Vinted Radar.
-// Versione 1.2.0
+// Versione 1.3.0
 // Rotte fisse:
 //   GET /health                      stato del ponte e della sessione Vinted
 //   GET /search?q=...&exclude=a,b    ricerca nel catalogo, risultati già filtrati
@@ -21,7 +21,9 @@ const results = new Map();  // url -> { body, expires }
 const descCache = new Map(); // dominio:id -> { text, expires }
 const DESC_TTL_MS = 6 * 60 * 60 * 1000;
 const LOW_PRICE_RATIO = 0.2;
-const SUBREQUEST_BUDGET = 45; // il piano gratuito permette 50 sottorichieste per chiamata
+// Il piano gratuito permette 50 sottorichieste per chiamata: sessione + pagine + descrizioni.
+const DESC_PER_CALL = 20;
+const DESC_CONCURRENCY = 3;
 
 export function normalizeText(s) {
   return String(s ?? "")
@@ -63,7 +65,7 @@ export function parseQuery(params) {
   const include = parseWords(params.get("include"));
   if (!q && !include.length) throw new Error("Scrivi cosa cercare");
   const on = (k) => params.get(k) !== "0";
-  return { q, domain, order, pages, min, max, exclude, include, scam: on("scam"), deep: on("deep"), lowprice: on("lowprice"), debug: params.get("debug") === "1" };
+  return { q, domain, order, pages, min, max, exclude, include, scam: on("scam"), deep: on("deep"), lowprice: params.get("lowprice") === "1", debug: params.get("debug") === "1" };
 }
 
 export function buildCatalogUrl(query, page) {
@@ -90,12 +92,15 @@ export function normalizeItem(it, domain = "it") {
   const photo = it.photo || (Array.isArray(it.photos) ? it.photos[0] : null) || {};
   const ts = photo.high_resolution && photo.high_resolution.timestamp;
   const id = Number(it.id);
+  const box = it.item_box || {};
+  const label = String(box.accessibility_label || "");
+  const brandFromBox = (label.match(/(?:Brand|Marca|Marque|Marke|Merk|Marka)\s*:\s*([^,]+)/i) || [])[1] || "";
   return {
     id,
     title: String(it.title || ""),
-    brand: String(it.brand_title || ""),
+    brand: String(it.brand_title || brandFromBox).trim(),
     size: String(it.size_title || ""),
-    status: String(it.status || ""),
+    status: String(it.status || box.second_line || ""),
     price: price.amount,
     total: total.amount,
     currency: price.currency || it.currency || total.currency || "EUR",
@@ -213,11 +218,13 @@ async function readHead(r, maxBytes = 200000) {
   return html;
 }
 
-async function fetchDescription(domain, id, sess) {
+async function fetchDescription(domain, id, url, sess) {
   const key = `${domain}:${id}`;
   const hit = descCache.get(key);
   if (hit && hit.expires > Date.now()) return hit.text;
-  const r = await fetch(`https://www.vinted.${domain}/items/${id}`, {
+  // L'URL con lo slug evita il redirect, che costerebbe una sottorichiesta in più.
+  const target = /^https:\/\/www\.vinted\.[a-z.]+\/items\/\d+-/.test(url) ? url : `https://www.vinted.${domain}/items/${id}`;
+  const r = await fetch(target, {
     headers: { "User-Agent": UA, Accept: "text/html", "Accept-Language": `${LOCALES[domain]},en;q=0.5`, Cookie: sess.cookie },
   });
   if (!r.ok) { r.body && r.body.cancel(); throw new Error(`HTTP ${r.status}`); }
@@ -306,7 +313,7 @@ export async function search(query) {
   if (query.deep && (query.scam || query.exclude.length)) {
     const first = applyFilters(items, query).kept;
     const cached = (it) => { const h = descCache.get(`${query.domain}:${it.id}`); return h && h.expires > Date.now(); };
-    let budget = SUBREQUEST_BUDGET - 2 - query.pages * 2;
+    let budget = DESC_PER_CALL;
     const todo = [];
     for (const it of first) {
       if (cached(it)) descriptions.set(it.id, descCache.get(`${query.domain}:${it.id}`).text);
@@ -314,18 +321,28 @@ export async function search(query) {
       else unchecked++;
     }
     let failures = 0;
+    let limited = false;
     const codes = {};
     if (todo.length) {
       const sess = await getSession(query.domain);
-      for (let i = 0; i < todo.length; i += 6) {
-        await Promise.all(todo.slice(i, i + 6).map(async (it) => {
-          try { descriptions.set(it.id, await fetchDescription(query.domain, it.id, sess)); }
-          catch (e) { failures++; unchecked++; const c = String(e.message || e); codes[c] = (codes[c] || 0) + 1; }
+      // Poche richieste alla volta: oltre, Vinted risponde 429. Al primo 429 ci si ferma
+      // e il resto si legge ai prossimi aggiornamenti (le descrizioni lette restano in memoria).
+      for (let i = 0; i < todo.length && !limited; i += DESC_CONCURRENCY) {
+        await Promise.all(todo.slice(i, i + DESC_CONCURRENCY).map(async (it) => {
+          try { descriptions.set(it.id, await fetchDescription(query.domain, it.id, it.url, sess)); }
+          catch (e) {
+            failures++;
+            const c = String(e.message || e);
+            if (c === "HTTP 429") limited = true;
+            codes[c] = (codes[c] || 0) + 1;
+          }
         }));
       }
+      unchecked += todo.filter((it) => !descriptions.has(it.id)).length;
     }
     checked = descriptions.size;
-    if (failures) errors.push(`${failures} descrizioni non lette (${Object.entries(codes).map(([c, n]) => `${c} ×${n}`).join(", ")})`);
+    if (limited) errors.push("Vinted ha chiesto di rallentare: le descrizioni mancanti si leggono ai prossimi aggiornamenti");
+    else if (failures) errors.push(`${failures} descrizioni non lette (${Object.entries(codes).map(([c, n]) => `${c} ×${n}`).join(", ")})`);
   }
   for (const it of items) if (it.description && !descriptions.has(it.id)) descriptions.set(it.id, it.description);
   const { kept, excluded, dropped } = applyFilters(items, query, descriptions);

@@ -1,4 +1,5 @@
 // Ponte Cloudflare per Vinted Radar.
+// Versione 1.0.1
 // Rotte fisse:
 //   GET /health                      stato del ponte e della sessione Vinted
 //   GET /search?q=...&exclude=a,b    ricerca nel catalogo, risultati già filtrati

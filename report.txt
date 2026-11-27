@@ -1,0 +1,8 @@
+Verifica del 2026-11-27T14:47:53Z su b803f78
+--- /health
+{"ok":true,"domain":"it","session":"ok"}
+--- /search?q=north+face&exclude=bambino
+ricevuti 95 tenuti 94 scartati 1 errori []
+ - 35 EUR North Face Vault
+ - 20 EUR The North Face zwarte regenjas S
+ - 45 EUR The North Face Winterstiefel Primaloft

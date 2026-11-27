@@ -1,8 +1,29 @@
-Verifica del 2026-11-27T14:54:03Z su 6a16395
+Verifica del 2026-11-27T14:56:00Z su dbbc840
 --- /health
 {"ok":true,"domain":"it","session":"ok"}
 --- /search?q=north+face&exclude=bambino
-ricevuti 96 tenuti 92 scartati 4 errori ['41 descrizioni non lette (Vinted non ha risposto)']
+ricevuti 96 tenuti 92 scartati 4 {'prezzo sospetto': 4} descrizioni lette 0 non lette 92 errori ['41 descrizioni non lette (HTTP 429 ×41)']
+ x 4 Chaqueta -> prezzo sospetto (mediana 30)
+ x 5 Camiseta North Face -> prezzo sospetto (mediana 30)
+ x 4 Camiseta North Face -> prezzo sospetto (mediana 30)
+ x 5 Maglietta The North Face Uomo -> prezzo sospetto (mediana 30)
  - 17 EUR The North Face Sweat à Capuche Vert Sauge Grand Logo Half Do
  - 20 EUR The North Face Hardshell Jacke / Regenjacke – Größe S
  - 89.99 EUR Giacca north face
+
+--- /search?q=iphone+15+pro
+ricevuti 96 tenuti 85 scartati 11 {'prezzo sospetto': 11} descrizioni lette 24 non lette 61 errori ['17 descrizioni non lette (Too many subrequests by single Worker invocation. To configure this limit, refer to https://developers.cloudflare.com/workers/wrangler/configuration/#limits ×17)']
+ x 1.5 Coque anti casse iPhone 15pro -> prezzo sospetto (mediana 10)
+ x 1 Disney iPhone 15 pro hoesje -> prezzo sospetto (mediana 10)
+ x 1 Protection téléphone iPhone 14/15 -> prezzo sospetto (mediana 10)
+ x 1 3 protectores cámara Iphone 15 Pro Max/ 15 Pro -> prezzo sospetto (mediana 10)
+ x 1.5 Coque iPhone 15 pro -> prezzo sospetto (mediana 10)
+ x 1 coque iphone -> prezzo sospetto (mediana 10)
+ x 1 Coque iphone 15 pro max -> prezzo sospetto (mediana 10)
+ x 1 Coque iphone 15 pro max -> prezzo sospetto (mediana 10)
+ - 400 EUR I Phone 15 Pro 128GB + Cover in regalo
+ - 385 EUR iPhone 15 Pro – 128GB – White Titanium
+ - 35 EUR EcoFlow RAPID Mag Qi2 – Station de charge sans fil 3-en-1  1
+
+--- campi di un articolo
+{"keys":["content_source","favourite_count","id","is_favourite","item_box","photo","photos","price","promoted","search_tracking_params","service_fee","show_1st_time_seller_discount","title","total_item_price","url","user","view_count"],"sample":{"content_source":"search","favourite_count":0,"id":10990226023,"is_favourite":false,"item_box":{"accessibility_label":"Iphone 17 pro max, Brand: Apple, Modello: iPhone 17 Pro Max, Condizioni: Nuovo con cartellino, 700.00 €, 735.70 €","exposures":[],"ff_exposures":[],"first_line":"Apple iPhone 17 Pro Max","item_id":10990226023,"second_line":"Nuovo con cartellino"},"photo":{"dominant_color":"#303239","dominant_color_opaque":"#C1C2C4","extra":{},"full_size_url":"https://images1.vinted.net/tc/04_00b80_JNw9i9ijwE7FNQPxkoBG3vBn/cbbf1099.webp?s=46cda348aa1da93000d41ad417fe282248034de0","height":800,"high_resolution":{"id":"04_00b80_JNw9i9ijwE7FNQPxkoBG3vBn","orientation":0},"id":1,"image_no":1,"is_main":true,"thumbnails":[{"height":100,"original_size":null,"type":"thumb70x100","url":"https://images1.vinted.net/t/04_00b80_JNw9i9ijwE7FNQPxkoBG3vBn/70x100/cbbf1099.webp?s=b2bdb92251f11990d7f30819ec0cdb22bb942fda","width":70},{"height":210,"original_size":null,"type":"thumb150x210","url":"https://images1.vinted.net/t/04_00b80_JNw9i9ijwE7FNQPxkoBG3vBn/150x210/cbbf1099.webp?s=3e8dc77179aff7cefd4a683fe6c1060a6b802d47","width":150},{"height":430,"original_size":null,"type":"thumb310x430","url":"https://images1.vinted.net/t/04_00b80_JNw9i9ijwE7FNQPxkoBG3vBn/310x430/cbbf1099.webp?s=2d4882be33bd474b03fe731b0f4f9982602e57a9","width":310},{"height":428,"original_size":true,"type":"thumb428x624","url":"https://images1.vinted.net/t/04_00b80_JNw9i9ijwE7FNQPxkoBG3vBn/f800/cbbf1099.webp?s=833e99bad757bcaaf313376409eb8e22b33ac3fa","width":234},{"height":624,"original_size":true,"type":"thumb624x428","url":"https://images1.vinted.net/t/04_00b80_JNw9i9ijwE7FNQPxkoBG3vBn/f800/cbbf1099.webp?s=833e99bad757bcaaf313376409eb8e22b33ac3fa","width":341},{"height":364,"original_size":true,"type":"thumb364x428","url":"https://images1.vinted.net/t/04_00b80_JNw9i9ijwE7FNQPxkoBG3vBn/f800/cbbf1099.webp?s=833e99bad757bcaaf313376409eb8e22b33ac3fa","width":199}],"url":"https://images1.vinted.net/t/04_00b80_JNw9i9ijwE7FNQPxkoBG3vBn/f800/cbbf1099.webp?s=833e99bad757bcaaf313376409eb8e22b33ac3fa","width":438},"photos":[{"dominant_color":"#303239","dominant_color_opaque":"#C1C2C4","extra":{},"full_size_url":"https://images1.vinted.net/tc/04_00b80_JNw9i9ijwE7FNQP

@@ -1,24 +1,20 @@
-Verifica del 2026-11-27T14:57:52Z su ed49e50
+Verifica del 2026-11-27T15:08:13Z su 047855f
 --- /health
 {"ok":true,"domain":"it","session":"ok"}
 --- /search?q=north+face&exclude=bambino
 ricevuti 96 tenuti 96 scartati 0 {} descrizioni lette 0 non lette 96 errori ['Vinted ha chiesto di rallentare: le descrizioni mancanti si leggono ai prossimi aggiornamenti']
- - 45 EUR Doudoune the North Face, taille M
- - 19 EUR Polaire The North Face TKA 100 Glacier 1/4 zip violette et o
- - 30 EUR 🛒Polaire The North Face L 🛒
+ - 16 EUR the north face - kurze Jacke
+ - 130 EUR 🎄 The North Face Puffer 🎁 Jacket 700 Noire – Hiver Chaud, Ta
+ - 12 EUR The North Face Regenjacke
 
 --- /search?q=iphone+15+pro&min=150
 ricevuti 96 tenuti 96 scartati 0 {} descrizioni lette 0 non lette 96 errori ['Vinted ha chiesto di rallentare: le descrizioni mancanti si leggono ai prossimi aggiornamenti']
+ - 500 EUR Iphone 15 Pro
  - 400 EUR I Phone 15 Pro 128GB + Cover in regalo
  - 385 EUR iPhone 15 Pro – 128GB – White Titanium
- - 399 EUR iPhone 15 Pro – 128GB – White Titanium
-
-Selling my iPhone 15
 
 --- /search?q=iphone+15+pro&min=150
 ricevuti 96 tenuti 96 scartati 0 {} descrizioni lette 0 non lette 96 errori ['Vinted ha chiesto di rallentare: le descrizioni mancanti si leggono ai prossimi aggiornamenti']
+ - 500 EUR Iphone 15 Pro
  - 400 EUR I Phone 15 Pro 128GB + Cover in regalo
  - 385 EUR iPhone 15 Pro – 128GB – White Titanium
- - 399 EUR iPhone 15 Pro – 128GB – White Titanium
-
-Selling my iPhone 15
